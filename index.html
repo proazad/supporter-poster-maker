@@ -118,10 +118,10 @@
     padding:2px 9px;border-radius:999px}
   .tpl .mini{height:96px;border-radius:10px;position:relative;overflow:hidden;margin-bottom:8px}
   .tpl .mini img{position:absolute;object-fit:cover;object-position:top center}
-  .tpl .mini img.demo{left:9px;bottom:0;width:40%;height:90%;
+  .tpl .mini img.demo{left:6px;bottom:15px;width:34%;height:66%;z-index:2;
     border-radius:22px 22px 0 0;border:2px solid rgba(255,255,255,.9);border-bottom:0}
   .tpl .mini.frame img.demo{border-radius:8px 8px 0 0}
-  .tpl .mini img.cand{right:8px;top:7px;width:47%;height:74%;
+  .tpl .mini img.cand{right:5px;top:4px;width:59%;height:88%;
     border-radius:50%;border:2.5px solid #f6bc3a;background:#f2a81d}
   .tpl .mini .bar{position:absolute;left:8px;right:8px;bottom:7px;height:9px;border-radius:5px;
     background:linear-gradient(90deg,#f6bc3a,#e8a51c)}
@@ -297,17 +297,23 @@
     theme:'navy',
     layout:'arch',
     role:'কর্মী',
-    /* sup: TOP-anchored, never centred. topPad + defY = 72 - 56 = 16px,
+    /* Hierarchy: the candidate is the main person, so his arch
+       (672x782) is far bigger than the supporter's (392x518), which
+       overlaps its lower-left corner in front.
+       sup: TOP-anchored, never centred. topPad + defY = 72 - 56 = 16px,
        so the top of the photo sits 16px below the top of the arch and
        the face stays in the upper third; the default y offset is
        negative (pushed UP). mode 'safe' also caps the drawn height so
        the whole photo ends well above the name plate (plate top is
-       540px below the arch top; 16 + 472 = 488, a 52px clear gap),
-       so the plate can never cover the chin. cand: whole upper body + raised hand fitted
-       inside the frame, anchored to the bottom. */
+       444px below the arch top; 16 + 382 = 398, a 46px clear gap),
+       so the plate can never cover the chin.
+       cand: zoomed past 'contain' (1.10) and shifted right (+50) and
+       down (+55, torso cropped at the frame bottom) so the face is
+       ~1.5x the supporter's, while the raised hand on the left stays
+       clear of the arch curve and of the supporter arch in front. */
     sup:{ img:null, zoom:1, defZoom:1, x:0, y:-56, defY:-56,
           mode:'safe', topPad:72, cutout:false },
-    cand:{ img:null, zoom:1.08, defZoom:1.08, x:0, y:0, defY:0,
+    cand:{ img:null, zoom:1.10, defZoom:1.10, x:50, y:55, defY:55,
            mode:'contain', anchorY:1, tint:true },
     captionEdited:false,
     /* background removal: 'cutout' (auto-remove on upload) or
@@ -355,7 +361,17 @@
     if(state.layout === 'frame'){ rr(x,y,w,h,36); }
     else { arch(x,y,w,h); }
   }
-  function drawPhoto(p, x, y, w, h, border, placeholderLabel){
+  function drawPhoto(p, x, y, w, h, border, placeholderLabel, lift){
+    if(lift){
+      // supporter arch sits in front of the candidate's: a soft shadow
+      // separates the overlap so the two photos never merge
+      ctx.save();
+      ctx.shadowColor = 'rgba(2,8,26,0.55)';
+      ctx.shadowBlur = 34; ctx.shadowOffsetX = 10; ctx.shadowOffsetY = 12;
+      framePath(x,y,w,h);
+      ctx.fillStyle = '#0a1c44'; ctx.fill();
+      ctx.restore();
+    }
     ctx.save();
     framePath(x,y,w,h);
     ctx.clip();
@@ -475,21 +491,23 @@
     }
     ctx.globalAlpha = 1;
 
-    // gold circle + rings behind candidate
-    var ccx = 788, ccy = 468;
-    [428,382].forEach(function(r,idx){
+    // gold circle + rings behind candidate, concentric with his arch
+    // (arch centre 708,454, radius 336) so it reads as a halo
+    var ccx = 708, ccy = 454;
+    [428,392].forEach(function(r,idx){
       ctx.beginPath(); ctx.arc(ccx,ccy,r,0,Math.PI*2);
       ctx.strokeStyle = 'rgba(246,188,58,' + (idx?0.45:0.22) + ')';
       ctx.lineWidth = 2.5; ctx.stroke();
     });
-    var gold = ctx.createRadialGradient(ccx-90,ccy-110,60,ccx,ccy,330);
+    var gold = ctx.createRadialGradient(ccx-110,ccy-130,60,ccx,ccy,356);
     gold.addColorStop(0,'#ffd873'); gold.addColorStop(0.6,'#f2a81d'); gold.addColorStop(1,'#d97f06');
-    ctx.beginPath(); ctx.arc(ccx,ccy,330,0,Math.PI*2);
+    ctx.beginPath(); ctx.arc(ccx,ccy,356,0,Math.PI*2);
     ctx.fillStyle = gold; ctx.fill();
 
-    // photos: supporter left (slightly lower), candidate right
-    drawPhoto(state.sup,  44, 252, 472, 608, 'rgba(255,255,255,0.9)');
-    drawPhoto(state.cand, 564, 202, 472, 658, '#f6bc3a', 'প্রার্থীর ছবি এখানে বসবে');
+    // photos: candidate first — big, right, the main person — then the
+    // smaller supporter arch lower-left, overlapping him in front
+    drawPhoto(state.cand, 372, 118, 672, 782, '#f6bc3a', 'প্রার্থীর ছবি এখানে বসবে');
+    drawPhoto(state.sup,  36, 342, 392, 518, 'rgba(255,255,255,0.95)', null, true);
 
     // election pill, top-left
     var elect = CAND.election;
@@ -507,7 +525,7 @@
 
     // name + role plate over supporter photo
     var name = val('supName') || 'আপনার নাম';
-    var plateX = 44, plateY = 792, plateW = 500, plateH = 126;
+    var plateX = 24, plateY = 786, plateW = 416, plateH = 118;
     ctx.save();
     ctx.shadowColor = 'rgba(0,0,0,0.4)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
     rr(plateX, plateY, plateW, plateH, 20);
@@ -520,26 +538,26 @@
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillStyle = t.plate;
     fitFont(name,'700',54,HIND,plateW-70);
-    ctx.fillText(name, plateX+plateW/2+8, plateY+44);
+    ctx.fillText(name, plateX+plateW/2+8, plateY+42);
     ctx.fillStyle = '#b97a06';
     fitFont(role(),'600',38,HIND,plateW-70);
-    ctx.fillText(role(), plateX+plateW/2+8, plateY+94);
+    ctx.fillText(role(), plateX+plateW/2+8, plateY+88);
 
     // demo badge: clear until the supporter uploads their own photo
     if(state.isDemo && state.sup.img){
       var demoLabel = 'ডেমো ছবি · নিজের ছবি দিন';
       ctx.font = '700 30px ' + HIND;
-      var dw2 = Math.min(ctx.measureText(demoLabel).width + 46, 452);
+      var dw2 = Math.min(ctx.measureText(demoLabel).width + 46, 380);
       ctx.save();
       ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 5;
-      rr(280-dw2/2, 726, dw2, 54, 27);
+      rr(232-dw2/2, 718, dw2, 54, 27);
       ctx.fillStyle = 'rgba(255,255,255,0.96)'; ctx.fill();
       ctx.restore();
-      rr(280-dw2/2, 726, dw2, 54, 27);
+      rr(232-dw2/2, 718, dw2, 54, 27);
       ctx.strokeStyle = '#e8a51c'; ctx.lineWidth = 3; ctx.stroke();
       ctx.fillStyle = '#8a5a00'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       fitFont(demoLabel,'700',30,HIND,dw2-34);
-      ctx.fillText(demoLabel, 280, 754);
+      ctx.fillText(demoLabel, 232, 746);
     }
 
     // slogan
@@ -934,7 +952,9 @@
     var r = canvas.getBoundingClientRect();
     var cx = (e.clientX - r.left) / r.width * W;
     var cy = (e.clientY - r.top) / r.height * H;
-    if(cy > 900 || cx >= W/2) return;
+    // only the supporter arch (36,342,392x518) is draggable / tappable,
+    // so touching the candidate's raised hand never opens the gallery
+    if(cx < 20 || cx > 460 || cy < 310 || cy > 920) return;
     drag = { key:'sup', startX:e.clientX, startY:e.clientY,
              x:state.sup.x, y:state.sup.y, scale:W/r.width };
     canvas.setPointerCapture(e.pointerId);
