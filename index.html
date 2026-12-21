@@ -44,7 +44,8 @@
   canvas#poster:active{cursor:grabbing}
   .hint{color:var(--muted);font-size:14.5px;margin:10px 2px 0;text-align:center}
   .dl{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
-  button{font-family:inherit;cursor:pointer}
+  button{font-family:inherit;cursor:pointer;touch-action:manipulation;
+    -webkit-tap-highlight-color:transparent}
   .btn{min-height:52px;border-radius:14px;border:0;font-size:18px;font-weight:700;padding:10px 14px}
   .btn-png{background:linear-gradient(180deg,#f6bc3a,#e8a51c);color:#3a2700}
   .btn-jpg{background:var(--navy);color:#fff}
@@ -106,8 +107,15 @@
   .copy-btn{width:100%;margin-top:10px;background:var(--navy);color:#fff}
   .tpl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:12px}
   .tpl{border:2.5px solid var(--line);background:var(--field);border-radius:16px;padding:10px;
-    text-align:center;color:var(--ink);min-height:44px}
-  .tpl[aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 0 2px rgba(232,165,28,.35)}
+    text-align:center;color:var(--ink);min-height:44px;position:relative;z-index:1;
+    touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  .tpl *{pointer-events:none}
+  .tpl:active{transform:scale(.98)}
+  .tpl[aria-pressed=true]{border-color:var(--gold);background:var(--chip);
+    box-shadow:0 0 0 2px rgba(232,165,28,.45)}
+  .tpl[aria-pressed=true]::after{content:"✓ বেছে নেওয়া";position:absolute;top:6px;left:6px;
+    background:var(--gold);color:#3a2700;font-size:12.5px;font-weight:700;
+    padding:2px 9px;border-radius:999px}
   .tpl .mini{height:86px;border-radius:10px;position:relative;overflow:hidden;margin-bottom:8px}
   .tpl .mini::before{content:"";position:absolute;right:8px;top:8px;width:44px;height:44px;
     border-radius:50%;background:radial-gradient(circle at 38% 32%,#ffd873,#e8a51c)}
@@ -121,6 +129,20 @@
     background:#14213d;color:#fff;padding:12px 22px;border-radius:999px;font-weight:600;font-size:16px;
     opacity:0;pointer-events:none;transition:.25s;z-index:9;max-width:92vw;text-align:center}
   .toast.show{opacity:1;transform:translate(-50%,0)}
+  .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .seg button{min-height:50px;border-radius:12px;border:1.5px solid var(--line);
+    background:var(--chip);color:var(--ink);font-size:16.5px;font-weight:700;padding:8px}
+  .seg button[aria-pressed=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .bg-note{color:var(--muted);font-size:14.5px;line-height:1.55;margin:8px 0 0}
+  .bg-progress{display:flex;align-items:center;justify-content:center;gap:10px;
+    color:var(--gold-ink);font-weight:600;font-size:15.5px;text-align:center;margin:10px 2px 0}
+  .bg-progress[hidden]{display:none}
+  .spin{flex:0 0 20px;width:20px;height:20px;border-radius:50%;
+    border:3px solid var(--line);border-top-color:var(--gold);
+    animation:spin 0.9s linear infinite}
+  .bg-progress.done .spin{display:none}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){.spin{animation:none}}
 </style>
 </head>
 <body>
@@ -140,6 +162,7 @@
       <button class="btn btn-add" id="addPhotoBtn" type="button">আপনার ছবি যোগ করুন</button>
       <canvas id="poster" width="1080" height="1350" aria-label="পোস্টারের প্রিভিউ"></canvas>
       <p class="hint">বাম পাশের খালি জায়গায় চাপ দিলেও ছবি যোগ করা যাবে। ছবি বসানোর পর আঙুল দিয়ে টেনে সরাতে পারবেন।</p>
+      <p class="bg-progress" id="bgProgress" role="status" hidden><span class="spin"></span><span id="bgProgressText"></span></p>
       <div class="dl">
         <button class="btn btn-png" id="dlPng" type="button">PNG ডাউনলোড</button>
         <button class="btn btn-jpg" id="dlJpg" type="button">JPG ডাউনলোড</button>
@@ -168,6 +191,13 @@
           <input type="file" id="supFile" accept="image/*" aria-label="আপনার ছবি বেছে নিন — চাপ দিলে গ্যালারি খুলবে">
         </div>
 
+        <label class="f">ছবির ব্যাকগ্রাউন্ড</label>
+        <div class="seg" id="bgToggle">
+          <button type="button" data-bg="cutout" aria-pressed="true">ব্যাকগ্রাউন্ড সরিয়ে ফেলুন</button>
+          <button type="button" data-bg="original" aria-pressed="false">আসল ছবি রাখুন</button>
+        </div>
+        <p class="bg-note" id="bgNote">ছবি দিলে ব্যাকগ্রাউন্ড নিজে থেকে সরিয়ে টেমপ্লেটের রঙের ওপর বসানো হবে। প্রথমবার মডেল ডাউনলোড হতে কয়েক MB ডেটা ও একটু সময় লাগতে পারে — পরেরবার দ্রুত হবে। ছবি কোথাও পাঠানো হয় না, কাজটা আপনার ফোনেই হয়।</p>
+
         <label class="f" for="supName">আপনার নাম</label>
         <input type="text" id="supName" placeholder="যেমন: মোঃ মাসুদ রানা" autocomplete="off">
 
@@ -187,8 +217,8 @@
         <p class="note">স্লাইডার টেনে আপনার ছবিটা বড়-ছোট ও সরিয়ে ঠিক জায়গায় বসান। প্রিভিউতে ছবির ওপর টেনেও সরানো যায়।</p>
         <div class="slider-row">
           <label for="zoom">বড় / ছোট</label>
-          <input type="range" id="zoom" min="55" max="260" value="78">
-          <output id="zoomOut">78%</output>
+          <input type="range" id="zoom" min="55" max="260" value="100">
+          <output id="zoomOut">100%</output>
         </div>
         <div class="slider-row">
           <label for="offX">বামে / ডানে</label>
@@ -197,8 +227,8 @@
         </div>
         <div class="slider-row">
           <label for="offY">উপরে / নিচে</label>
-          <input type="range" id="offY" min="-320" max="320" value="0">
-          <output id="offYOut">0</output>
+          <input type="range" id="offY" min="-320" max="320" value="-56">
+          <output id="offYOut">-56</output>
         </div>
         <button type="button" class="reset" id="resetPhoto">এই ছবিটা আগের জায়গায় ফেরান</button>
 
@@ -261,12 +291,23 @@
     theme:'navy',
     layout:'arch',
     role:'কর্মী',
-    /* sup: default zoomed OUT (head+shoulders with margin, blurred
-       backdrop fills the arch); cand: whole upper body + raised hand
-       fitted inside the frame, anchored to the bottom. */
-    sup:{ img:null, zoom:0.78, defZoom:0.78, x:0, y:0, mode:'cover', anchorY:0.3 },
-    cand:{ img:null, zoom:1.08, x:0, y:0, mode:'contain', anchorY:1, tint:true },
-    captionEdited:false
+    /* sup: TOP-anchored, never centred. topPad + defY = 72 - 56 = 16px,
+       so the top of the photo sits 16px below the top of the arch and
+       the face stays in the upper third; the default y offset is
+       negative (pushed UP). mode 'safe' also caps the drawn height so
+       the whole photo ends well above the name plate (plate top is
+       540px below the arch top; 16 + 472 = 488, a 52px clear gap),
+       so the plate can never cover the chin. cand: whole upper body + raised hand fitted
+       inside the frame, anchored to the bottom. */
+    sup:{ img:null, zoom:1, defZoom:1, x:0, y:-56, defY:-56,
+          mode:'safe', topPad:72, cutout:false },
+    cand:{ img:null, zoom:1.08, defZoom:1.08, x:0, y:0, defY:0,
+           mode:'contain', anchorY:1, tint:true },
+    captionEdited:false,
+    /* background removal: 'cutout' (auto-remove on upload) or
+       'original' (keep the uploaded photo as-is) */
+    bgMode:'cutout', supOrig:null, supCutout:null, supPhotoId:0,
+    bgBusy:false, frames:{}
   };
 
   var $ = function(id){ return document.getElementById(id); };
@@ -313,27 +354,64 @@
     framePath(x,y,w,h);
     ctx.clip();
     if(p.img){
-      var iw = p.img.naturalWidth, ih = p.img.naturalHeight;
+      // img may be an Image (naturalWidth) or a cutout canvas (width)
+      var iw = p.img.naturalWidth || p.img.width;
+      var ih = p.img.naturalHeight || p.img.height;
       var coverScale = Math.max(w/iw, h/ih);
-      // blurred backdrop fills the frame when the photo is zoomed out
-      var bw = iw*coverScale*1.25, bh = ih*coverScale*1.25;
-      ctx.save();
-      try { ctx.filter = 'blur(30px) brightness(0.94)'; } catch(e){}
-      ctx.drawImage(p.img, x+(w-bw)/2, y+(h-bh)/2, bw, bh);
-      ctx.restore();
+      if(p.cutout){
+        // background removed: person sits over the template colour
+        var th = THEMES[state.theme];
+        var cg = ctx.createLinearGradient(0,y,0,y+h);
+        cg.addColorStop(0,th.top); cg.addColorStop(1,th.mid);
+        ctx.fillStyle = cg; ctx.fillRect(x,y,w,h);
+        var glow = ctx.createRadialGradient(x+w/2,y+h*0.30,40,x+w/2,y+h*0.30,w*0.72);
+        glow.addColorStop(0,'rgba(255,216,115,0.50)');
+        glow.addColorStop(1,'rgba(255,216,115,0)');
+        ctx.fillStyle = glow; ctx.fillRect(x,y,w,h);
+      } else {
+        // blurred backdrop fills the frame when the photo is zoomed out
+        var bw = iw*coverScale*1.25, bh = ih*coverScale*1.25;
+        ctx.save();
+        try { ctx.filter = 'blur(30px) brightness(0.94)'; } catch(e){}
+        // top-anchored photos: backdrop hugs the top too, so no blurred
+        // ghost face sinks into the lower half of the arch
+        var bdy = (p.topPad != null) ? y - 24 : y + (h-bh)/2;
+        ctx.drawImage(p.img, x+(w-bw)/2, bdy, bw, bh);
+        ctx.restore();
+      }
       if(p.tint){
         var tg = ctx.createLinearGradient(0,y,0,y+h);
         tg.addColorStop(0,'rgba(255,179,0,0.55)');
         tg.addColorStop(1,'rgba(245,124,0,0.55)');
         ctx.fillStyle = tg; ctx.fillRect(x,y,w,h);
       }
-      var baseScale = (p.mode === 'contain') ? Math.min(w/iw, h/ih) : coverScale;
+      var baseScale;
+      if(p.mode === 'safe'){
+        // Fit the photo into the safe area above the name plate:
+        // height capped at h-136, width near the frame width. Wide
+        // photos are scaled up (sides cropped) until at least 420px
+        // tall so the face is not tiny; very tall photos keep at
+        // least 340px width so the face stays readable at the top.
+        var heightCap = (h - 136) / ih;
+        var contain = Math.min((w - 24) / iw, heightCap);
+        baseScale = Math.min(heightCap, Math.max(contain, 420 / ih));
+        baseScale = Math.max(baseScale, 340 / iw);
+        baseScale = Math.min(baseScale, 720 / iw);
+      } else if(p.mode === 'contain'){
+        baseScale = Math.min(w/iw, h/ih);
+      } else {
+        baseScale = coverScale;
+      }
       var scale = baseScale * p.zoom;
       var dw = iw*scale, dh = ih*scale;
       var dx = x + (w-dw)/2 + p.x;
-      var dy = y + (h-dh)*(p.anchorY != null ? p.anchorY : 0.5) + p.y;
+      // topPad photos hang from the top of the arch (small margin);
+      // others use their anchor fraction of the leftover height
+      var dy = (p.topPad != null)
+        ? y + p.topPad + p.y
+        : y + (h-dh)*(p.anchorY != null ? p.anchorY : 0.5) + p.y;
       ctx.save();
-      if(dw < w || dh < h){
+      if(dw < w || dh < h || p.cutout){
         ctx.shadowColor = 'rgba(0,0,0,0.35)';
         ctx.shadowBlur = 32; ctx.shadowOffsetY = 10;
       }
@@ -550,18 +628,30 @@
         var img = new Image();
         img.onload = function(){
           state[key].img = img;
-          // default framing: zoom out so head+shoulders sit inside the
-          // arch with margin instead of the face filling the frame
-          var aspect = img.naturalWidth / img.naturalHeight;
-          state[key].defZoom = aspect <= 0.85 ? 0.78 : (aspect <= 1.15 ? 0.85 : 0.92);
-          state[key].zoom = state[key].defZoom;
-          state[key].x = 0; state[key].y = 0;
+          // default framing: photo top pinned near the arch top
+          // (defY is negative = pushed up), whole photo fitted above
+          // the name plate, so the face sits in the upper third
+          state[key].zoom = state[key].defZoom || 1;
+          state[key].x = 0; state[key].y = state[key].defY || 0;
           var th = $(thumbId); th.src = src; th.style.display = 'block';
           $(labelId).textContent = 'ছবি বদলাতে আবার চাপুন';
-          $('addPhotoBtn').textContent = 'ছবি বদলান';
+          if(key === 'sup'){
+            $('addPhotoBtn').textContent = 'ছবি বদলান';
+            state.supOrig = img;
+            state.supCutout = null;
+            state.sup.cutout = false;
+            state.frames = {};
+            state.supPhotoId++;
+          }
           syncSliders();
           refresh();
           toast('ছবি বসানো হয়েছে');
+          if(key === 'sup'){
+            // auto-remove the background unless the user chose to
+            // keep the original photo
+            if(state.bgMode === 'cutout') startBgRemoval(state.supPhotoId);
+            else setBgStatus('', false);
+          }
         };
         img.onerror = function(){
           // object URLs fail in some in-app browsers: retry via FileReader
@@ -586,6 +676,208 @@
   }
   loadPhoto('supFile','supThumb','supLabel','sup');
 
+  /* ---------- background removal (in-browser, no server) ----------
+     MediaPipe Selfie Segmentation via classic CDN script: the model
+     (a few MB) downloads on first use and runs on the phone; the
+     photo never leaves the device. Works on static hosting such as
+     GitHub Pages. Any failure/timeout falls back to the original. */
+  var SEG_CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.1675465747';
+  var BG_NOTE_DEFAULT = $('bgNote').textContent;
+  var segLibPromise = null, segInstance = null, segPending = null;
+  var segChain = Promise.resolve();
+
+  function setBgStatus(msg, working){
+    var el = $('bgProgress');
+    el.hidden = !msg;
+    el.className = 'bg-progress' + (working ? '' : ' done');
+    $('bgProgressText').textContent = msg || '';
+    $('bgNote').textContent = msg || BG_NOTE_DEFAULT;
+  }
+  function syncBgToggle(){
+    Array.prototype.forEach.call($('bgToggle').children, function(b){
+      b.setAttribute('aria-pressed',
+        b.getAttribute('data-bg') === state.bgMode ? 'true' : 'false');
+    });
+  }
+  function saveFrame(mode){
+    state.frames[mode] = { zoom:state.sup.zoom, x:state.sup.x, y:state.sup.y };
+  }
+  function restoreFrame(mode){
+    var f = state.frames[mode];
+    if(f){ state.sup.zoom = f.zoom; state.sup.x = f.x; state.sup.y = f.y; }
+    else {
+      state.sup.zoom = state.sup.defZoom;
+      state.sup.x = 0; state.sup.y = state.sup.defY;
+    }
+    syncSliders();
+  }
+  function applyBgMode(){
+    if(state.bgMode === 'cutout' && state.supCutout){
+      state.sup.img = state.supCutout; state.sup.cutout = true;
+    } else {
+      state.sup.img = state.supOrig; state.sup.cutout = false;
+    }
+    draw();
+  }
+  $('bgToggle').addEventListener('click', function(e){
+    var b = e.target.closest('button[data-bg]'); if(!b) return;
+    var mode = b.getAttribute('data-bg');
+    if(mode === state.bgMode) return;
+    saveFrame(state.sup.cutout ? 'cutout' : 'original');
+    state.bgMode = mode;
+    syncBgToggle();
+    if(mode === 'original'){
+      applyBgMode(); restoreFrame('original'); draw();
+      setBgStatus(state.supOrig ? 'আসল ছবি রাখা হয়েছে।' : '', false);
+    } else if(state.supCutout){
+      applyBgMode(); restoreFrame('cutout'); draw();
+      setBgStatus('ব্যাকগ্রাউন্ড সরানো ছবি বসানো হয়েছে।', false);
+    } else if(state.supOrig){
+      applyBgMode();
+      startBgRemoval(state.supPhotoId);
+    } else {
+      setBgStatus('', false);
+    }
+  });
+
+  function loadSegLib(){
+    if(window.SelfieSegmentation) return Promise.resolve(window.SelfieSegmentation);
+    if(segLibPromise) return segLibPromise;
+    segLibPromise = new Promise(function(resolve, reject){
+      var s = document.createElement('script');
+      s.src = SEG_CDN + '/selfie_segmentation.js';
+      s.crossOrigin = 'anonymous';
+      var timer = setTimeout(function(){
+        segLibPromise = null; reject(new Error('seg-lib-timeout'));
+      }, 30000);
+      s.onload = function(){
+        clearTimeout(timer);
+        if(window.SelfieSegmentation) resolve(window.SelfieSegmentation);
+        else { segLibPromise = null; reject(new Error('seg-lib-missing')); }
+      };
+      s.onerror = function(){
+        clearTimeout(timer); segLibPromise = null;
+        reject(new Error('seg-lib-load'));
+      };
+      document.head.appendChild(s);
+    });
+    return segLibPromise;
+  }
+  function compositeCutout(input, mask){
+    var w = input.width, h = input.height;
+    var out = document.createElement('canvas');
+    out.width = w; out.height = h;
+    var octx = out.getContext('2d');
+    octx.drawImage(input, 0, 0);
+    octx.globalCompositeOperation = 'destination-in';
+    try { octx.filter = 'blur(1.5px)'; } catch(e){}
+    octx.drawImage(mask, 0, 0, w, h);
+    octx.filter = 'none';
+    octx.globalCompositeOperation = 'source-over';
+    // validate the mask and trim transparent margins so the person
+    // (head at the top) fills the arch instead of floating low
+    var data = octx.getImageData(0, 0, w, h).data;
+    var minX = w, minY = h, maxX = -1, maxY = -1, opaque = 0, sampled = 0;
+    for(var yy = 0; yy < h; yy += 2){
+      for(var xx = 0; xx < w; xx += 2){
+        var a = data[(yy*w + xx)*4 + 3];
+        sampled++;
+        if(a > 128) opaque++;
+        if(a > 16){
+          if(xx < minX) minX = xx;
+          if(xx > maxX) maxX = xx;
+          if(yy < minY) minY = yy;
+          if(yy > maxY) maxY = yy;
+        }
+      }
+    }
+    var coverage = sampled ? opaque/sampled : 0;
+    if(maxX < 0 || coverage < 0.02 || coverage > 0.98){
+      throw new Error('seg-empty');
+    }
+    var pad = 12;
+    minX = Math.max(0, minX-pad); minY = Math.max(0, minY-pad);
+    maxX = Math.min(w-1, maxX+pad); maxY = Math.min(h-1, maxY+pad);
+    var cropped = document.createElement('canvas');
+    cropped.width = maxX-minX+1; cropped.height = maxY-minY+1;
+    cropped.getContext('2d').drawImage(out, minX, minY,
+      cropped.width, cropped.height, 0, 0, cropped.width, cropped.height);
+    return cropped;
+  }
+  function doSegment(img){
+    return loadSegLib().then(function(Seg){
+      if(!segInstance){
+        segInstance = new Seg({
+          locateFile: function(file){ return SEG_CDN + '/' + file; }
+        });
+        segInstance.setOptions({ modelSelection: 0 });
+        segInstance.onResults(function(results){
+          if(segPending){ var p = segPending; segPending = null; p(results); }
+        });
+      }
+      var iw = img.naturalWidth || img.width;
+      var ih = img.naturalHeight || img.height;
+      var scale = Math.min(1, 1024 / Math.max(iw, ih));
+      var input = document.createElement('canvas');
+      input.width = Math.max(1, Math.round(iw*scale));
+      input.height = Math.max(1, Math.round(ih*scale));
+      input.getContext('2d').drawImage(img, 0, 0, input.width, input.height);
+      return new Promise(function(resolve, reject){
+        segPending = function(results){
+          try { resolve(compositeCutout(input, results.segmentationMask)); }
+          catch(err){ reject(err); }
+        };
+        var sent = segInstance.send({ image: input });
+        if(sent && sent.catch) sent.catch(function(err){
+          segPending = null; reject(err);
+        });
+      });
+    });
+  }
+  function segmentPhoto(img){
+    // serialize sends: the library handles one image at a time
+    var run = function(){ return doSegment(img); };
+    var p = segChain.then(run, run);
+    segChain = p.catch(function(){});
+    return p;
+  }
+  function startBgRemoval(photoId){
+    if(!state.supOrig || state.bgBusy) return;
+    state.bgBusy = true;
+    setBgStatus('ব্যাকগ্রাউন্ড সরানো হচ্ছে… প্রথমবার মডেল ডাউনলোড হতে কয়েক MB ডেটা ও একটু সময় লাগতে পারে।', true);
+    toast('ব্যাকগ্রাউন্ড সরানো হচ্ছে…');
+    var timeout = new Promise(function(resolve, reject){
+      setTimeout(function(){ reject(new Error('seg-timeout')); }, 45000);
+    });
+    Promise.race([segmentPhoto(state.supOrig), timeout])
+      .then(function(cutout){
+        state.bgBusy = false;
+        if(photoId !== state.supPhotoId) return;
+        state.supCutout = cutout;
+        if(state.bgMode === 'cutout'){
+          saveFrame('original');
+          applyBgMode();
+          delete state.frames.cutout;
+          restoreFrame('cutout');
+          draw();
+          setBgStatus('ব্যাকগ্রাউন্ড সরানো হয়েছে — টেমপ্লেটের রঙের ওপর বসানো হয়েছে।', false);
+          toast('ব্যাকগ্রাউন্ড সরানো হয়েছে');
+        } else {
+          setBgStatus('ব্যাকগ্রাউন্ড সরানো তৈরি — চাইলে ‘ব্যাকগ্রাউন্ড সরিয়ে ফেলুন’ চাপুন।', false);
+        }
+      })
+      .catch(function(){
+        state.bgBusy = false;
+        if(photoId !== state.supPhotoId) return;
+        // fallback: keep the original photo, toggle shows that
+        state.bgMode = 'original';
+        syncBgToggle();
+        applyBgMode();
+        setBgStatus('ব্যাকগ্রাউন্ড সরানো যায়নি — আসল ছবিটাই রাখা হয়েছে। আবার চেষ্টা করতে ‘ব্যাকগ্রাউন্ড সরিয়ে ফেলুন’ চাপুন।', false);
+        toast('ব্যাকগ্রাউন্ড সরানো যায়নি, আসল ছবি রাখা হয়েছে');
+      });
+  }
+
   /* ---------- photo adjust ---------- */
   function syncSliders(){
     var p = state.sup;
@@ -600,7 +892,7 @@
   $('offX').addEventListener('input', function(){ state.sup.x = +this.value; syncSliders(); draw(); });
   $('offY').addEventListener('input', function(){ state.sup.y = +this.value; syncSliders(); draw(); });
   $('resetPhoto').addEventListener('click', function(){
-    state.sup.zoom = state.sup.defZoom || 0.78; state.sup.x = 0; state.sup.y = 0;
+    state.sup.zoom = state.sup.defZoom; state.sup.x = 0; state.sup.y = state.sup.defY;
     syncSliders(); draw();
   });
 
@@ -635,6 +927,24 @@
   /* ---------- template picker ---------- */
   var MINI_BG = { navy:'#0a245e', green:'#06402a', maroon:'#4d0d1d' };
   var tplBox = $('templates');
+  function selectTemplate(tpl, btn){
+    state.template = tpl.id; state.theme = tpl.theme;
+    state.layout = tpl.layout; state.role = tpl.role;
+    $('roleCustom').value = '';
+    Array.prototype.forEach.call(tplBox.children, function(c){
+      c.setAttribute('aria-pressed', c === btn ? 'true' : 'false');
+    });
+    Array.prototype.forEach.call($('roleChips').children, function(c){
+      c.setAttribute('aria-pressed', c.getAttribute('data-role') === tpl.role ? 'true' : 'false');
+    });
+    refresh();
+    toast(tpl.role + ' · ' + tpl.desc + ' টেমপ্লেট বেছে নেওয়া হয়েছে');
+    // on phones the poster sits above the template list, so bring it
+    // back into view or the colour/role change goes unseen
+    if(window.innerWidth < 920){
+      canvas.scrollIntoView({ behavior:'smooth', block:'center' });
+    }
+  }
   TEMPLATES.forEach(function(tpl){
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'tpl';
@@ -642,23 +952,10 @@
     b.setAttribute('data-tpl', tpl.id);
     b.innerHTML = '<div class="mini" style="background:' + MINI_BG[tpl.theme] + '"><div class="bar"></div></div>' +
       '<div class="name">' + tpl.role + '</div><div class="desc">' + tpl.desc + '</div>';
+    // direct listener on each button (children have pointer-events
+    // none) so a mobile tap can never be swallowed by an overlay
+    b.addEventListener('click', function(){ selectTemplate(tpl, b); });
     tplBox.appendChild(b);
-  });
-  tplBox.addEventListener('click', function(e){
-    var b = e.target.closest('.tpl'); if(!b) return;
-    var tpl = TEMPLATES.filter(function(t){ return t.id === b.getAttribute('data-tpl'); })[0];
-    if(!tpl) return;
-    state.template = tpl.id; state.theme = tpl.theme;
-    state.layout = tpl.layout; state.role = tpl.role;
-    $('roleCustom').value = '';
-    Array.prototype.forEach.call(tplBox.children, function(c){
-      c.setAttribute('aria-pressed', c === b ? 'true' : 'false');
-    });
-    Array.prototype.forEach.call($('roleChips').children, function(c){
-      c.setAttribute('aria-pressed', c.getAttribute('data-role') === tpl.role ? 'true' : 'false');
-    });
-    refresh();
-    toast(tpl.role + ' টেমপ্লেট বেছে নেওয়া হয়েছে');
   });
 
   /* ---------- download / copy ---------- */
